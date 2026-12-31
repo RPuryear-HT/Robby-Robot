@@ -1,0 +1,140 @@
+<#
+
+  ______             __                              __             ______                                
+ /      \           |  \                            |  \           /      \                               
+|  $$$$$$\ __    __ | $$____   _______    ______   _| $$_         |  $$$$$$\  _______   ______   _______  
+| $$___\$$|  \  |  \| $$    \ |       \  /      \ |   $$ \        | $$___\$$ /       \ |      \ |       \ 
+ \$$    \ | $$  | $$| $$$$$$$\| $$$$$$$\|  $$$$$$\ \$$$$$$         \$$    \ |  $$$$$$$  \$$$$$$\| $$$$$$$\
+ _\$$$$$$\| $$  | $$| $$  | $$| $$  | $$| $$    $$  | $$ __        _\$$$$$$\| $$       /      $$| $$  | $$
+|  \__| $$| $$__/ $$| $$__/ $$| $$  | $$| $$$$$$$$  | $$|  \      |  \__| $$| $$_____ |  $$$$$$$| $$  | $$
+ \$$    $$ \$$    $$| $$    $$| $$  | $$ \$$     \   \$$  $$       \$$    $$ \$$     \ \$$    $$| $$  | $$
+  \$$$$$$   \$$$$$$  \$$$$$$$  \$$   \$$  \$$$$$$$    \$$$$         \$$$$$$   \$$$$$$$  \$$$$$$$ \$$   \$$
+                                                                                                          
+                                                                                                          
+Description: Find all hosts on a specified subnet and generate reports. 
+==============================================================================================================================
+Note: The IP range and a unique identifier is appended to the output filename. Reports export to "C:\scripts\".
+==============================================================================================================================
+Author:  Robert Puryear
+==============================================================================================================================
+Last Revision: 12/31/2026
+==============================================================================================================================                                                                        
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+12/27/2024
+Added changelog.
+Added ASCII art.
+Changed code for IP range handling.
+Changed code for pings to use Test-Connection cmdlet.
+Changed code for arp.exe to use Get-NetNeighbor.
+Added details on usage of the script.
+Changed output path to C:\scripts.
+Added code to check if the target path for CSV output exists and creates the path, if needed. 
+Added code to change the output filename and appended a unique identifier to the filename. 
+Made several changes to CSV output.
+Added code to remove the values of any variables used.
+12/30/2024
+Updated script description.
+Changed code to output two reports. One for all hosts and the other for the reachable hosts.
+12/31/2024
+Added notes to the code.
+Added special characters and edited completion message.
+1/6/2025
+Changed output path to C:\scriptsOutput.
+12/31/2026
+Removed special characters to increase compatibility.
+==============================================================================================================================
+
+#>
+
+# Test if output path exists, creates if needed
+$path = "C:\scriptsOutput"
+if (-not (Test-Path -Path $path)) {
+    New-Item -ItemType Directory -Path $path
+}
+
+# Prompt user to enter the subnet and range values
+$subnet = Read-Host "Enter the target Subnet (e.g., 192.168.1)."
+$startrange = Read-Host "Enter the range start value"
+$endrange = Read-Host "Enter the range end value"
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+# Display a message indicating the subnet scan is starting
+Write-Output "Starting Subnet Scan. This may take several minutes..."
+
+# Define output file paths with a timestamp label
+$label = Get-Date -Format 'yyyyMMddTHHmmss'
+$csvpath1 = "C:\scriptsOutput\$($subnet).$($startrange)-$($endrange)_Reachable_Hosts_Report_$($label).csv"
+$csvpath2 = "C:\scriptsOutput\$($subnet).$($startrange)-$($endrange)_Subnet_Scan_Report_$($label).csv"
+
+# Check the defined IP range and store reachable IPs
+$reachable = @()
+$iprange = $startrange..$endrange | ForEach-Object { "$subnet.$_" }
+foreach ($ip in $iprange) {
+    if (Test-Connection -ComputerName $ip -Count 1 -Quiet) {
+        $reachable += $ip
+    }
+}
+
+# Resolve hostnames and gather device info for reachable IPs
+foreach ($address in $reachable) {
+    try {
+        $dnsresult = Resolve-DnsName -Name $address.IPAddress -ErrorAction Stop
+        $address | Add-Member -MemberType NoteProperty -Name Computername -Value ($dnsresult | Where-Object { $_.QueryType -eq "PTR" }).NameHost
+    } catch {
+        $address | Add-Member -MemberType NoteProperty -Name Computername -Value "Unknown"
+    }
+}
+
+# Retrieve neighbor data for the specified subnet
+$neighbordata = Get-NetNeighbor | Where-Object { $_.IPAddress -like "$subnet.*" }
+
+# Create a custom object for all neighbor data
+$alldata = foreach ($neighbor in $neighbordata) {
+    [PSCustomObject]@{
+        'IP Address'    = $neighbor.IPAddress
+        'MAC Address'   = $neighbor.LinkLayerAddress
+        'State'         = $neighbor.State
+        'Computer Name' = $neighbor.PSComputerName
+    }
+}
+
+# Create a custom object for reachable hosts data
+$reachabledata = foreach ($address in $reachable) {
+    [PSCustomObject]@{
+        'Reachable Hosts' = $address
+    }
+}
+
+# Display output to console
+$reachabledata
+$alldata
+
+# Export the report to CSV files
+$reachabledata | Export-Csv -Path $csvpath1 -NoTypeInformation
+$alldata | Export-Csv -Path $csvpath2 -NoTypeInformation
+
+# Completion messages
+Write-Output "Subnet Scan Completed"
+Write-Output "Subnet Scan Report exported to $csvpath1"
+Write-Output "Reachable Hosts Report exported to $csvpath2"
+Write-Output "Total subnet hosts: $($neighbordata.Count)"
+Write-Output "Total reachable hosts: $($reachable.Count)"
+
+}
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the formatted time
+Write-Output "Total run time: $timeformat" | Out-Host
+
+# Remove any variables used
+Get-Variable | Where-Object { $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" } | Remove-Variable -ErrorAction SilentlyContinue
