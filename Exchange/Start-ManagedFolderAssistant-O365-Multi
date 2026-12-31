@@ -1,0 +1,40 @@
+<# Run the managed folder assistant for the target users. Fixes some O365 archiving issues. This does not get back the deleted email, 
+but does make sure it doesn't automatically delete again. Must have a list of users at C:scripts\users.txt.
+#>
+
+# Prompt user for input
+Write-Output "Waiting for authentication... Please see browser popup..." | Out-Host 
+
+# Import Exchange Online Management modules
+Import-Module ExchangeOnlineManagement
+
+# Connect to Exchange Online
+Connect-ExchangeOnline -ShowBanner:$false
+
+$ErrorActionPreference = 'continue'
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+$users = Get-Content C:\scripts\users.txt
+
+foreach ($user in $users){
+
+Start-ManagedFolderAssistant "$user@domain.com" -FullCrawl | Out-Host
+Write-Output "Started Managed Folder Assistant... Target User $user@domain.com" | Out-Host
+}
+
+Clear-Content C:\scripts\users.txt
+
+}
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the formatted time
+Write-Output "Total run time: $timeformat" | Out-Host
+
+# Remove all variables that are not read-only or constant
+Get-Variable | Where-Object { $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" } | Remove-Variable -ErrorAction SilentlyContinue
+
+# Reference article: https://answers.microsoft.com/en-us/outlook_com/forum/all/remote-server-returned-554-520/1ab850a3-339f-4504-a02e-a5de2bbe3a6f
+# Created by Robert Puryear # Updated 8/18/2025
