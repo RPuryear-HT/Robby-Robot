@@ -1,0 +1,78 @@
+<#
+
+  ______   ______   ______  _______         __    __          __                __       __                         
+ /      \ /      \ /      \|       \       |  \  |  \        |  \              |  \     |  \                        
+|  $$$$$$|  $$$$$$|  $$$$$$| $$$$$$$       | $$  | $$__    __| $$____   ______  \$$ ____| $$                        
+| $$  | $$\$$__| $| $$___\$| $$____        | $$__| $|  \  |  | $$    \ /      \|  \/      $$                        
+| $$  | $$ |     $| $$    \| $$    \       | $$    $| $$  | $| $$$$$$$|  $$$$$$| $|  $$$$$$$                        
+| $$  | $$__\$$$$$| $$$$$$$\\$$$$$$$\      | $$$$$$$| $$  | $| $$  | $| $$   \$| $| $$  | $$                        
+| $$__/ $|  \__| $| $$__/ $|  \__| $$      | $$  | $| $$__/ $| $$__/ $| $$     | $| $$__| $$                        
+ \$$    $$\$$    $$\$$    $$\$$    $$      | $$  | $$\$$    $| $$    $| $$     | $$\$$    $$                        
+  \$$$$$$  \$$$$$$  \$$$$$$  \$$$$$$        \$$   \$$_\$$$$$$$\$$$$$$$ \$$      \$$ \$$$$$$$                        
+                                                    |  \__| $$                                                      
+  ______  __                                        __$$    $$__       __          __ __ __                         
+ /      \|  \                                      |  \$$$$$$|  \     /  \        |  |  |  \                        
+|  $$$$$$| $$____   ______   ______   ______   ____| $$      | $$\   /  $$ ______  \$| $| $$____   ______  __    __ 
+| $$___\$| $$    \ |      \ /      \ /      \ /      $$      | $$$\ /  $$$|      \|  | $| $$    \ /      \|  \  /  \
+ \$$    \| $$$$$$$\ \$$$$$$|  $$$$$$|  $$$$$$|  $$$$$$$      | $$$$\  $$$$ \$$$$$$| $| $| $$$$$$$|  $$$$$$\\$$\/  $$
+ _\$$$$$$| $$  | $$/      $| $$   \$| $$    $| $$  | $$      | $$\$$ $$ $$/      $| $| $| $$  | $| $$  | $$ >$$  $$ 
+|  \__| $| $$  | $|  $$$$$$| $$     | $$$$$$$| $$__| $$      | $$ \$$$| $|  $$$$$$| $| $| $$__/ $| $$__/ $$/  $$$$\ 
+ \$$    $| $$  | $$\$$    $| $$      \$$     \\$$    $$      | $$  \$ | $$\$$    $| $| $| $$    $$\$$    $|  $$ \$$\
+  \$$$$$$ \$$   \$$ \$$$$$$$\$$       \$$$$$$$ \$$$$$$$       \$$      \$$ \$$$$$$$\$$\$$\$$$$$$$  \$$$$$$ \$$   \$$
+                                                                                                                    
+                                                                                                                    
+Description: Create an O365 hybrid shared mailbox.
+==============================================================================================================================
+Note: This allows on-prem users to access the remote mailbox. Account credentials must have rights to create mailbox in O365.
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Revision: 12/31/2024
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+3/22/2023
+Created original script.
+12/27/2024
+Added changelog.
+Added ASCII art.
+Added code to remove the variables used.
+12/31/2024
+Added notes to the code.
+Removed special characters to increase compatibility and edited completion message.
+==============================================================================================================================
+
+#>
+
+# Set the error action preference to stop on errors
+$ErrorActionPreference = 'Stop'
+
+# Prompt the user to enter the mailbox name to create
+$box = Read-Host "Enter the mailbox name to create"
+
+# Prompt the user to enter the display name
+$displayname = Read-Host "Enter the display name"
+
+# Establish a new PowerShell session with the Exchange server
+$session = New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<YOUR-ADDRESS>/PowerShell/ -Authentication Kerberos
+
+# Import the PowerShell session created for Exchange, allowing clobbering of existing commands and suppress warning banner
+Import-PSSession $session -AllowClobber 3>$null
+
+# Create a new remote shared mailbox with the specified name and display name
+New-RemoteMailbox -Name $box -Shared -UserPrincipalName $box@domain.com -DisplayName $displayname -OnPremisesOrganizationalUnit "<YOUR-DOMAIN/YOUR-OU/"
+
+# Display a message indicating the mailbox has been created successfully
+Write-Output "Created $box@domain.com successfully"
+
+# Exit the PowerShell session
+Remove-PSSession $session
+  
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
