@@ -1,0 +1,6 @@
+# Check multiple accounts last known logon date. Requires a list of users in (C:\scripts\lastlogon.txt).
+$users = Get-Content C:\scripts\lastlogon.txt
+foreach ($user in $users) {
+    Get-ADUser -identity $user -properties * | Select-Object LastLogonDate, SamAccountName, DisplayName 
+    }
+# Created by Robert Puryear # Updated 9/27/2023
