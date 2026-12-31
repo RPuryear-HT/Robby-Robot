@@ -1,0 +1,22 @@
+# Pull O365 migration batch statuses. Approve the specified migration batch.
+
+# Prompt user to authenticate to Office Online
+Write-Host "Waiting for Office Online authentication..."
+
+# Import the Exchange Online Management module
+Import-Module ExchangeOnlineManagement
+
+# Connect to Exchange Online without showing the banner
+Connect-ExchangeOnline -ShowBanner:$false
+
+# Pull the list of migration batches and their status
+Get-MigrationBatch | Format-Table Identity,Status
+
+# Prompt user to enter the name of the migration batch in question
+$batch = Read-Host "Enter the migration batch identity to approve"
+
+# Approve the migration batch
+Complete-MigrationBatch -Identity $batch
+
+# Pull the list of migration batches and their status
+Get-MigrationBatch -Identity $batch | Format-Table Identity,Status
