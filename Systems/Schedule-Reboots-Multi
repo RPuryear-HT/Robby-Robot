@@ -1,0 +1,128 @@
+<# 
+*************************************************    USE AT YOUR OWN RISK    ************************************************* 
+
+  ______             __                        __            __                      
+ /      \           /  |                      /  |          /  |                     
+/$$$$$$  |  _______ $$ |____    ______    ____$$ | __    __ $$ |  ______             
+$$ \__$$/  /       |$$      \  /      \  /    $$ |/  |  /  |$$ | /      \            
+$$      \ /$$$$$$$/ $$$$$$$  |/$$$$$$  |/$$$$$$$ |$$ |  $$ |$$ |/$$$$$$  |           
+ $$$$$$  |$$ |      $$ |  $$ |$$    $$ |$$ |  $$ |$$ |  $$ |$$ |$$    $$ |           
+/  \__$$ |$$ \_____ $$ |  $$ |$$$$$$$$/ $$ \__$$ |$$ \__$$ |$$ |$$$$$$$$/            
+$$    $$/ $$       |$$ |  $$ |$$       |$$    $$ |$$    $$/ $$ |$$       |           
+ $$$$$$/   $$$$$$_______  $$/  $$$$$$__  $$$$$$$/  $$$$$$/  $$/  $$$$__$/            
+                /       \           /  |                            /  |             
+                $$$$$$$  |  ______  $$ |____    ______    ______   _$$ |_    _______ 
+                $$ |__$$ | /      \ $$      \  /      \  /      \ / $$   |  /       |
+                $$    $$< /$$$$$$  |$$$$$$$  |/$$$$$$  |/$$$$$$  |$$$$$$/  /$$$$$$$/ 
+                $$$$$$$  |$$    $$ |$$ |  $$ |$$ |  $$ |$$ |  $$ |  $$ | __$$      \ 
+                $$ |  $$ |$$$$$$$$/ $$ |__$$ |$$ \__$$ |$$ \__$$ |  $$ |/  |$$$$$$  |
+                $$ |  $$ |$$       |$$    $$/ $$    $$/ $$    $$/   $$  $$//     $$/ 
+                $$/   $$/  $$$$$$$/ $$$$$$$/   $$$$$$/   $$$$$$/     $$$$/ $$$$$$$/  
+                                                                                     
+                                                                                                                                                                                                                     
+                                                                                        
+Description: Schedule multiple servers to reboot at the target date and time.  
+==============================================================================================================================
+Note: Must have the necessary permissions and have your server list here: "C:\scripts\servers.txt"
+
+Example output start:
+
+Enter reboot date and time (MM/dd/yyyy HH:mm): 12/24/2026 14:04
+
+Scheduled Reboot Time: 12/24/2026 14:04:00
+seconds Until Reboot: 49
+
+Scheduling reboot for SERVER...
+SERVER - Reboot Scheduled Successfully
+
+Reboot scheduling completed.
+
+Example output end:
+
+*************************************************    USE AT YOUR OWN RISK    *************************************************
+
+==============================================================================================================================
+Author(s):  Robert Puryear
+==============================================================================================================================
+Last Revision: 12/24/2026
+==============================================================================================================================
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+12/18/2026
+Created original script. 
+12/24/2025
+Fixed server list bug.
+
+*************************************************    USE AT YOUR OWN RISK    ************************************************* 
+
+# 
+
+#>
+
+# Server list location
+$serverlist = "C:\scripts\servers.txt"
+
+# Import server names
+$servers = Get-Content $serverlist |
+    Where-Object { $_.Trim() -ne "" }
+
+# Prompt user for reboot date and time
+$rebootinstance = Read-Host "Enter reboot date and time (MM/dd/yyyy HH:mm)"
+
+# Convert user input to DateTime
+try {
+    $reboottime = [datetime]::ParseExact(
+        $rebootinstance,
+        "MM/dd/yyyy HH:mm",
+        [System.Globalization.CultureInfo]::InvariantCulture
+    )
+}
+catch {
+    Write-Host "Invalid date/time format." -ForegroundColor Red
+    exit
+}
+
+# Calculate seconds until reboot
+$seconds = [math]::Ceiling(
+    ($reboottime - (Get-Date)).Totalseconds
+)
+
+# Validate reboot time
+if ($seconds -le 0) {
+    Write-Host "Reboot date/time must be in the future." -ForegroundColor Red
+    exit
+}
+
+if ($seconds -gt 315360000) {
+    Write-Host "Reboot date exceeds maximum shutdown delay." -ForegroundColor Red
+    exit
+}
+
+# Display schedule
+Write-Host ""
+Write-Host "Scheduled Reboot Time: $reboottime" -ForegroundColor Cyan
+Write-Host "seconds Until Reboot: $seconds" -ForegroundColor Cyan
+Write-Host ""
+
+# Schedule reboot on each server
+foreach ($server in $servers) {
+
+    Write-Host "Scheduling reboot for $server..." -ForegroundColor Yellow
+
+    & shutdown.exe /m "\\$server" /r /t $seconds
+
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "$server - Reboot Scheduled Successfully" -ForegroundColor Green
+    }
+    else {
+        Write-Host "$server - FAILED to Schedule Reboot" -ForegroundColor Red
+    }
+}
+
+Write-Host ""
+Write-Host "Reboot scheduling completed." -ForegroundColor Cyan
