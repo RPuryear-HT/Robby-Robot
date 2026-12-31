@@ -1,0 +1,45 @@
+# Replace 'TargetServiceName' with the actual name of the service you want to restart
+$service = 'ccmexec'
+
+# Path to the text file containing machine names (one per line)
+$machines = 'C:\scripts\ccmexec.txt'
+
+# Function to restart the target service on a remote machine
+function Restart-ServiceOnRemoteMachine {
+    param (
+        [string]$machine,
+        [string]$service
+    )
+
+    try {
+        $service = Get-Service -Name $service -ComputerName $machine -ErrorAction Stop
+        if ($service.Status -eq 'Running') {
+            Stop-Service -Name $service -ComputerName $machine -Force -ErrorAction Stop
+            Write-Host "Stopped service '$service' on '$machine'."
+        } else {
+            Write-Host "Service '$service' is already stopped on '$machine'."
+        }
+
+        Start-Sleep -Seconds 5  # Waiting for a few seconds before starting the service again
+
+        Start-Service -Name $service -ComputerName $machine -ErrorAction Stop
+        Write-Host "Started service '$service' on '$machine'."
+    } catch {
+        Write-Host "Error restarting service '$service' on '$machine': $_"
+    }
+}
+
+# Read the machine names from the text file
+try {
+    $machines = Get-Content -Path $machines
+    Write-Host "Found $($machines.Count) machines in the list."
+} catch {
+    Write-Host "Error reading machine list from '$machines': $_"
+    exit 1
+}
+
+# Loop through each machine and restart the service
+foreach ($machine in $machines) {
+    Write-Host "Restarting service '$service' on '$machine'..."
+    Restart-ServiceOnRemoteMachine -machineName $machine -serviceName $service
+}
