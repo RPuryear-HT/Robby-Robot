@@ -1,0 +1,8 @@
+# Pull mailbox stats for a specified email account, based on the email prefix.
+Write-Output "Waiting for authentication... Please see browser popup..." | Out-Host 
+Import-Module ExchangeOnlineManagement
+Connect-ExchangeOnline -ShowBanner:$false
+$user = Read-Host "Enter the email prefix"
+Get-MailboxStatistics "$user@domain.com" | Format-List TotalItemSize,TotalDeletedItemSize,ItemCount,DeletedItemCount
+# Reference article: https://answers.microsoft.com/en-us/outlook_com/forum/all/remote-server-returned-554-520/1ab850a3-339f-4504-a02e-a5de2bbe3a6f
+# Created by Robert Puryear # Updated 3/24/2025
