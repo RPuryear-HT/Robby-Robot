@@ -1,0 +1,11 @@
+# Pull mailbox storage quota info for a specified email account
+$session = New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<YOUR-ADDRESS>/PowerShell -Authentication Kerberos
+# Import the PowerShell session created for Exchange, allowing clobbering of existing commands and suppress warning banner
+Import-PSSession $session -AllowClobber 3>$null
+$user = Read-Host "Enter the logon name"
+Get-Mailbox "$user@domain.com" | Format-List ProhibitSendReceiveQuota, RecoverableItemsQuota
+Get-MailboxStatistics "$user@domain.com" | Format-List StorageLimitStatus, TotalItemSize, TotalDeletedItemSize
+Get-Mailbox "$user@domain.com" | Format-List ArchiveStat*
+Get-Mailbox "$user@domain.com" | Format-List *HoldEnabled
+# Exit the PowerShell session
+Remove-PSSession $session
