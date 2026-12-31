@@ -1,0 +1,33 @@
+# Stop a local process
+$process = Read-Host "Enter a process name"
+
+$processpath = Read-Host "Enter the path to the local process"
+
+# Function to restart the target service on a remote machine
+function Restart-Process {
+    param (
+        [string]$process
+    )
+
+    try {
+        $targetprocess = Get-Process $process | Select-Object -Property * -ErrorAction Stop 
+        if ($targetprocess.HasExited -eq 'False') {
+            Stop-Process $process -Force -ErrorAction Stop
+            Write-Host "Stopped process '$process'."
+        }
+        else {
+            Write-Host "Process '$process' is already stopped."
+        }
+
+        Start-Sleep -Seconds 5  # Waiting for a few seconds before starting the process again
+
+        Start-Process -FilePath $processpath -ErrorAction Stop
+        Write-Host "Started process '$process'."
+    }
+    catch {
+        Write-Host "Error restarting process '$process': $_"
+    }
+}
+
+Write-Host "Restarting process '$process'..."
+Restart-Remoteprocess
