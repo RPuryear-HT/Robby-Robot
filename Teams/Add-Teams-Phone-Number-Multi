@@ -33,7 +33,7 @@ Example of CSV format:
 
 Account,Number      <<<<<<<<<< Header
 user1@domain.com,1<YOUR-AREA-CODE+PHONE-NUMBER>
-user2@harristeeter.com,1<YOUR-AREA-CODE+PHONE-NUMBER>
+user2@domain.com,1<YOUR-AREA-CODE+PHONE-NUMBER>
 ==============================================================================================================================
 Author: Robert Puryear
 ==============================================================================================================================
