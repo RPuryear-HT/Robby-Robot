@@ -1,0 +1,30 @@
+# Pull mailbox stats for a list of users. Must have a list at C:\scripts\users.txt.
+
+# Prompt user for input
+Write-Output "Waiting for authentication... Please see browser popup..." | Out-Host 
+
+# Import Exchange Online Management modules
+Import-Module ExchangeOnlineManagement
+
+# Connect to Exchange Online
+Connect-ExchangeOnline -ShowBanner:$false
+
+# Gather list of users
+$users = Get-Content C:\scripts\users.txt
+
+# Iterate through each user
+foreach ($user in $users) {
+
+    # Pull user's display name and deleted items totals
+    Get-MailboxStatistics "$user@domain.com" | Select-Object DisplayName,TotalItemSize,TotalDeletedItemSize,ItemCount,DeletedItemCount | Format-List
+
+}
+
+# Clear the user list
+Clear-Content C:\scripts\users.txt
+
+# Remove all variables that are not read-only or constant
+Get-Variable | Where-Object { $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" } | Remove-Variable -ErrorAction SilentlyContinue
+
+# Reference article: https://answers.microsoft.com/en-us/outlook_com/forum/all/remote-server-returned-554-520/1ab850a3-339f-4504-a02e-a5de2bbe3a6f
+# Created by Robert Puryear # Updated 8/19/2025
