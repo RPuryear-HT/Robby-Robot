@@ -1,0 +1,10 @@
+<#
+
+# RUN THIS TO GET THE CIVIC ID
+Connect-MicrosoftTeams
+Get-CsOnlineLisCivicAddress | Select-Object Description, CivicAddressId
+
+#>
+
+Connect-MicrosoftTeams
+Set-CsOnlineLisCivicAddress -CivicAddressId <YOUR-ID> -Description "<YOUR-DESCRIPTION>" -CompanyName "<YOUR-COMPANY>"
