@@ -1,0 +1,289 @@
+<#
+
+
+ /$$      /$$           /$$   /$$     /$$         /$$$$$$$$                              /$$    
+| $$$    /$$$          | $$  | $$    |__/        | $$_____/                             | $$    
+| $$$$  /$$$$ /$$   /$$| $$ /$$$$$$   /$$        | $$    /$$    /$$ /$$$$$$  /$$$$$$$  /$$$$$$  
+| $$ $$/$$ $$| $$  | $$| $$|_  $$_/  | $$ /$$$$$$| $$$$$|  $$  /$$//$$__  $$| $$__  $$|_  $$_/  
+| $$  $$$| $$| $$  | $$| $$  | $$    | $$|______/| $$__/ \  $$/$$/| $$$$$$$$| $$  \ $$  | $$    
+| $$\  $ | $$| $$  | $$| $$  | $$ /$$| $$        | $$     \  $$$/ | $$_____/| $$  | $$  | $$ /$$
+| $$ \/  | $$|  $$$$$$/| $$  |  $$$$/| $$        | $$$$$$$$\  $/  |  $$$$$$$| $$  | $$  |  $$$$/
+|__/     |__/ \______/ |__/   \___/  |__/        |________/ \_/    \_______/|__/  |__/   \___/  
+ /$$                                 /$$$$$$$                                            /$$    
+| $$                                | $$__  $$                                          | $$    
+| $$        /$$$$$$   /$$$$$$       | $$  \ $$  /$$$$$$   /$$$$$$   /$$$$$$   /$$$$$$  /$$$$$$  
+| $$       /$$__  $$ /$$__  $$      | $$$$$$$/ /$$__  $$ /$$__  $$ /$$__  $$ /$$__  $$|_  $$_/  
+| $$      | $$  \ $$| $$  \ $$      | $$__  $$| $$$$$$$$| $$  \ $$| $$  \ $$| $$  \__/  | $$    
+| $$      | $$  | $$| $$  | $$      | $$  \ $$| $$_____/| $$  | $$| $$  | $$| $$        | $$ /$$
+| $$$$$$$$|  $$$$$$/|  $$$$$$$      | $$  | $$|  $$$$$$$| $$$$$$$/|  $$$$$$/| $$        |  $$$$/
+|________/ \______/  \____  $$      |__/  |__/ \_______/| $$____/  \______/ |__/         \___/  
+                     /$$  \ $$                          | $$                                    
+                    |  $$$$$$/                          | $$                                    
+                     \______/                           |__/                                                                                                                                                                                                                                                                                                                                                                                        
+                                                                                                                
+
+Description: Filter multiple Event Log types from multiple servers types and generate a report.
+==============================================================================================================================
+Note: Account must have server admin permissions; special access for DNS. Exports to C:\scriptsOutput\EventLogs...txt
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Updated: 1/19/2025
+=============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+1/18/2025
+Created original script based off print job report script.
+1/19/2025
+Modified code method to use XML filtering to improve performance.
+Added ASCII art.
+Added code for the status messages. Added special characters.
+Added code to check if target output path exists and create the path, if needed.
+Added code for output file naming.
+Added code to export TXT to desired path.
+Added timer to code.
+==============================================================================================================================
+
+#>
+
+
+# Test if output path exists, creates if needed
+$path = "C:\scriptsOutput"
+if (-not (Test-Path -Path $path)) {
+    New-Item -ItemType Directory -Path $path | Out-Null
+}
+
+$logtype = Read-Host "Select the log type:
+1. Application
+2. DNS Server
+3. Security
+4. System
+5. Printer`n
+:"
+switch ($logtype) {
+    "1" {
+        $logtype = "Application"
+    }
+    "2" {
+        $logtype = "DNS Server"
+    }
+    "3" {
+        $logtype = "Security"
+    }
+    "4" {
+        $logtype = "System"
+    }
+    "5" {
+        $logtype = "Microsoft-Windows-PrintService/Operational"
+    }
+}
+
+if ($logtype -like "appl*") {
+    $eventtype = Read-Host "Select the Application event type:
+    1. 1000: Application error
+    2. 1001: Application hang
+    3. 1002: Application crash`n
+    :"
+
+    switch ($eventtype) {
+        "1" {
+            $eventtype = "1000"
+        }
+        "2" {
+            $eventtype = "1001"
+        }
+        "3" {
+            $eventtype = "1002"
+        }
+    }
+
+    # Initialize an empty array to store machine names
+    [string[]]$computers = @()
+
+    # Loop to prompt the user for machine names
+    while ($true) {
+        $machine = Read-Host -Prompt "Enter a computer name (or press Enter to continue)"
+    
+        # Exit the loop if the user enters an empty string
+        if ([string]::IsNullOrWhiteSpace($machine)) {
+            break
+        }
+    
+        # Add the entered machine name to the array
+        $computers += $machine
+    }
+}
+elseif ($logtype -like "dns*") {
+    $eventtype = Read-Host "Select the Application event type:
+    1. 4001: DNS server stopped
+    2. 4015: DNS server encountered a critical error`n
+    :"
+
+    switch ($eventtype) {
+        "1" {
+            $eventtype = "4001"
+        }
+        "2" {
+            $eventtype = "4015"
+        }
+    }
+
+    # List of computer names to query
+    $computers = @("SERVER1", "SERVER2")
+
+}
+
+elseif ($logtype -like "secu*") {
+    $eventtype = Read-Host "Select the Application event type:
+    1. 4673: A privileged service was called
+    2. 4725: User account was disabled
+    3. 4740: User account was locked out
+    4. 4625: Failed logon attempts`n
+    :"
+
+    switch ($eventtype) {
+        "1" {
+            $eventtype = "4673"
+        }
+        "2" {
+            $eventtype = "4725"
+        }
+        "3" {
+            $eventtype = "4740"
+        }
+        "4" {
+            $eventtype = "4625"
+        }
+    }
+    # List of computer names to query
+    $computers = @("SERVER3", "SERVER4", "SERVER5", "SERVER6", "SERVER7")
+}
+elseif ($logtype -like "sys*") {
+    $eventtype = Read-Host "Select the System event type:
+    1. 6005: The event log service was started.
+    2. 6006: The event log service was stopped.
+    3. 6008: The previous system shutdown was unexpected.
+    4. 6013: The system uptime.`n
+    :"
+
+    switch ($eventtype) {
+        "1" {
+            $eventtype = "6005"
+        }
+        "2" {
+            $eventtype = "6006"
+        }
+        "3" {
+            $eventtype = "6008"
+        }
+        "4" {
+            $eventtype = "6013"
+        }
+    }
+    # Initialize an empty array to store machine names
+    [string[]]$computers = @()
+
+    # Loop to prompt the user for machine names
+    while ($true) {
+        $machine = Read-Host -Prompt "Enter a computer name (or press Enter to continue)"
+    
+        # Exit the loop if the user enters an empty string
+        if ([string]::IsNullOrWhiteSpace($machine)) {
+            break
+        }
+    
+        # Add the entered machine name to the array
+        $computers += $machine
+    }
+}
+elseif ($logtype -like "*print*") {
+    $eventtype = Read-Host "Select the Application event type:
+    1. 307: Printing a document
+    2. 308: Printer added
+    3. 310: Printer removed`n
+    :"
+
+    switch ($eventtype) {
+        "1" {
+            $eventtype = "307"
+        }
+        "2" {
+            $eventtype = "308"
+        }
+        "3" {
+            $eventtype = "310"
+        }
+    }
+
+    # List of computer names to query
+    $computers = @("SERVER8", "SERVER9", "SERVER10", "SERVER11")
+
+}
+
+$days = Read-Host "How many days to pull? Use decimals or whole numbers"
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+    Write-Output "Gathering Event Logs..This will take some time.." | Out-Host
+
+    $timeframe = [Math]::Round(((Get-Date).AddDays($days) - (Get-Date)).TotalMilliseconds)
+
+    # XML filter for the event logs
+    $xmlfilter = @"
+<QueryList>
+  <Query Id="0" Path="$logtype">
+    <Select Path="$logtype">*[System[(Level=1  or Level=2 or Level=3 or Level=4 or Level=0 or Level=5) and (EventID=$eventtype) and TimeCreated[timediff(@SystemTime) &lt;= $timeframe]]]</Select>
+  </Query>
+</QueryList>
+"@
+
+    # Array to store the collected event logs
+    $results = @()
+
+    # Loop through each computer and collect event logs
+    foreach ($computer in $computers) {
+        $results += Invoke-Command -ComputerName $computer -ScriptBlock {
+            param ($xmlfilter)
+            # Collect event logs based on the XML filter and create a custom object for each entry
+            Get-WinEvent -FilterXml $xmlfilter | ForEach-Object {
+                [PSCustomObject]@{
+                    AccountName      = $_.AccountName
+                    TimeCreated      = $_.TimeCreated
+                    Id               = $_.Id
+                    LevelDisplayName = $_.LevelDisplayName
+                    Message          = $_.Message
+                }
+            }
+        } -ArgumentList $xmlfilter
+    }
+
+    # Display the results to the terminal
+    $results | Out-Host
+
+    # Define output file path label to append
+    $label = Get-Date -Format 'yyyyMMddTHHmmss'
+
+    # Export the results to a text file and append the file label
+    $results | Out-File -Path "C:\scriptsOutput\EventLogs$label.txt"
+
+    # Display completion message
+    Write-Output "Exported to C:\scriptsOutput\EventLogs$label.txt" | Out-Host
+
+
+}
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the formatted time
+Write-Output "Total run time: $timeformat" | Out-Host
+
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
