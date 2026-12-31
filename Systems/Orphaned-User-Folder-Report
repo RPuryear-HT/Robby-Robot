@@ -1,0 +1,91 @@
+<#
+
+
+              /$$$$$$                      /$$                                           /$$                         
+             /$$__  $$                    | $$                                          | $$                         
+            | $$  \ $$  /$$$$$$   /$$$$$$ | $$$$$$$   /$$$$$$  /$$$$$$$   /$$$$$$   /$$$$$$$                         
+            | $$  | $$ /$$__  $$ /$$__  $$| $$__  $$ |____  $$| $$__  $$ /$$__  $$ /$$__  $$                         
+            | $$  | $$| $$  \__/| $$  \ $$| $$  \ $$  /$$$$$$$| $$  \ $$| $$$$$$$$| $$  | $$                         
+            | $$  | $$| $$      | $$  | $$| $$  | $$ /$$__  $$| $$  | $$| $$_____/| $$  | $$                         
+            |  $$$$$$/| $$      | $$$$$$$/| $$  | $$|  $$$$$$$| $$  | $$|  $$$$$$$|  $$$$$$$                         
+             \______/ |__/      | $$____/ |__/  |__/ \_______/|__/  |__/ \_______/ \_______/                         
+ /$$$$$$$$        /$$       /$$ | $$                      /$$$$$$$                                            /$$    
+| $$_____/       | $$      | $$ | $$                     | $$__  $$                                          | $$    
+| $$     /$$$$$$ | $$  /$$$$$$$ |/$$$$$$   /$$$$$$       | $$  \ $$  /$$$$$$   /$$$$$$   /$$$$$$   /$$$$$$  /$$$$$$  
+| $$$$$ /$$__  $$| $$ /$$__  $$ /$$__  $$ /$$__  $$      | $$$$$$$/ /$$__  $$ /$$__  $$ /$$__  $$ /$$__  $$|_  $$_/  
+| $$__/| $$  \ $$| $$| $$  | $$| $$$$$$$$| $$  \__/      | $$__  $$| $$$$$$$$| $$  \ $$| $$  \ $$| $$  \__/  | $$    
+| $$   | $$  | $$| $$| $$  | $$| $$_____/| $$            | $$  \ $$| $$_____/| $$  | $$| $$  | $$| $$        | $$ /$$
+| $$   |  $$$$$$/| $$|  $$$$$$$|  $$$$$$$| $$            | $$  | $$|  $$$$$$$| $$$$$$$/|  $$$$$$/| $$        |  $$$$/
+|__/    \______/ |__/ \_______/ \_______/|__/            |__/  |__/ \_______/| $$____/  \______/ |__/         \___/  
+                                                                             | $$                                    
+                                                                             | $$                                    
+                                                                             |__/                                                                                                                    
+                                                                                                                                                                                                                                                         
+
+Description: Check all users network drive folders, check AD for a corresponding user account, and generate a report of 
+inactive users with orphaned folders. 
+==============================================================================================================================
+Note: Account credentials must have File Server and Active Directory permissions. Requires manual editing. Use at your own risk.
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Revision: 2/6/2025
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+2/5/2025
+Created original script.
+Added code execution timer. Formatted run time output message.
+2/6/2025
+Added changelog.
+Added ASCII art.
+Added notes to code.
+Optimized code. Using $null, rather than Out-Null. Using .where, rather than Where-Object.
+Formatted document.
+==============================================================================================================================
+
+#>
+
+# Import the Active Directory module
+Import-Module ActiveDirectory
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+    # Generate a timestamp label for the report file
+    $label = Get-Date -Format 'yyyyMMddTHHmmss'
+    
+    # Display a message to inform the user that info is being gathered
+    Write-Host "Gathering folder and user data. This will take some time..." -ForegroundColor Yellow
+    
+    # USER path search
+    $usertype = (Get-ChildItem -Directory -Path "\\server\folder\usertype\").where({ $_.Name -Like "usertype*" }) | Select-Object Name
+    # Check if each folder has a corresponding user in AD
+    foreach ($usertype in $usertypes) {
+        try {
+            # Check AD for the username
+            $null = Get-ADUser -Identity $usertype.Name
+        }
+        catch {
+            # Add users not found in AD to the report
+            Write-Output "$($usertype.Name)"  | Out-File -FilePath "C:\scriptsOutput\Orphaned-User-Folder-Report$label.csv" -Append
+        }
+    
+    }
+    
+}
+    
+# Display a completion message
+Write-Host "Operation complete. Report exported to C:\scriptsOutput\Orphaned-User-Folder-Report$label.csv" -ForegroundColor Green
+    
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+    
+# Display the formatted total script run time
+Write-Output "Total run time: $timeformat" | Out-Host
