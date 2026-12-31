@@ -1,0 +1,33 @@
+# Pull the system info, disk space, running services and event log on a remote machine. # Created by Robert Puryear # Updated 2/26/2023
+$computername = Read-Host "Enter the target Computername"
+$session = New-PSSession -ComputerName $computername
+Invoke-Command -Session $session -ScriptBlock {
+    $sysinfo = Get-CimInstance -ClassName Win32_ComputerSystem
+    $osinfo = Get-CimInstance -ClassName Win32_OperatingSystem
+    Write-Host "System Information" -ForegroundColor Magenta
+    Write-Host "------------------" -ForegroundColor Magenta
+    Write-Host "Hostname: $($sysinfo.Name)"
+    Write-Host "Manufacturer: $($sysinfo.Manufacturer)"
+    Write-Host "Model: $($sysinfo.Model)"
+    Write-Host "Operating System: $($osinfo.Caption) $($osinfo.Version)"
+    $disks = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType = 3" 
+    Write-Host "Disk Space Information" -ForegroundColor Magenta
+    Write-Host "----------------------" -ForegroundColor Magenta
+    foreach ($disk in $disks) {
+        Write-Host "$($disk.DeviceID) $($disk.Size / 1GB)GB total, $($disk.FreeSpace / 1GB)GB free"
+    }
+    $services = Get-Service
+    Write-Host "Running Services" -ForegroundColor Magenta
+    Write-Host "----------------" -ForegroundColor Magenta
+    foreach ($service in $services) {
+        Write-Host "$($service.Name) $($service.Status)"
+    }
+    $events = Get-EventLog -LogName System -EntryType Error, Warning -Newest 10
+    Write-Host "Recent Errors and Warnings" -ForegroundColor Magenta
+    Write-Host "--------------------------" -ForegroundColor Magenta
+    foreach ($entry in $events) {
+        Write-Host "$($entry.EntryType) $($entry.Source) $($entry.TimeGenerated) $($entry.Message)"
+    }
+}
+Remove-PSSession $session
+# Created by Robert Puryear # Updated 2/26/2023
