@@ -1,0 +1,21 @@
+<# 
+
+********* EDIT THIS FIRST *********
+
+#>
+
+# Connect to Exchange Online PowerShell
+Connect-ExchangeOnline
+# Check the current calendar settings
+Get-CalendarProcessing -Identity "group@domain.com" |
+Format-List MaximumDurationInMinutes,AutomateProcessing
+
+# Connect to Exchange Online PowerShell
+Connect-ExchangeOnline
+# Remove the meeting duration restriction
+Set-CalendarProcessing -Identity "group@domain.com" -MaximumDurationInMinutes 0
+
+# Connect to Exchange Online PowerShell
+Connect-ExchangeOnline
+# Allow meetings lasting up to 30 days
+Set-CalendarProcessing -Identity "group@domain.com" -MaximumDurationInMinutes 43200
