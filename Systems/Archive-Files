@@ -1,0 +1,65 @@
+# Prompt the user to enter the source path
+$src = Read-Host "`r
+Please enter the Source path"
+
+# Prompt the user to enter the destination path
+$dst = Read-Host "`r
+Please enter the Destination path"
+
+$time = Read-Host "Exclude files older than how many days?
+
+Examples:
+Enter -8 for files older than 8 days
+Enter -21 for files older than 21 days"
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+# Enumerate all files under $src recursively (folders are excluded because of -File)
+(Get-ChildItem $src -File -Recurse).Where({
+
+    # Keep only files older than 8 days based on CreationTime
+    $_.CreationTime -lt (Get-Date).AddDays($time)
+
+}) |
+
+
+# Process each qualifying file one-by-one
+ForEach-Object {
+
+    # Extract the year from the file's CreationTime to use as the archive folder name
+    $year = $_.CreationTime.Year
+
+    # Build the destination path like: $dst\<year>
+    $target = Join-Path $dst $year
+
+    # Ensure the destination year folder exists; create it if it doesn't
+    if (!(Test-Path $target)) { 
+        New-Item -ItemType Directory -Path $target
+    }
+
+    # Robocopy moves by *directory*, so move this single file by passing:
+    #   Source = file's parent folder
+    #   Dest   = target year folder
+    #   File   = file name
+    $sourceDir = $_.DirectoryName
+    $fileName  = $_.Name
+
+    # Move the file into the year-based folder (robocopy copies then deletes source file)
+    # /MOV  = move files (not directories)
+    # /R:2  = retry twice on failures (adjust as desired)
+    # /W:2  = wait 2 seconds between retries
+    # /NFL /NDL /NJH /NJS /NP = quieter output (optional)
+    robocopy $sourceDir $target $fileName /MOV /R:2 /W:2 /NFL /NDL /NJH /NJS /NP
+
+    # Log the move operation to the console for visibility/auditing
+    Write-Host "robocopy move`"$sourceDir`" `"$target`" `"$fileName`"" -ForegroundColor DarkGreen 
+}
+
+}
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the formatted total script run time
+Write-Output "Total run time: $timeformat"
