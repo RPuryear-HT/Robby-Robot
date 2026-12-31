@@ -1,0 +1,37 @@
+Start-Transcript -Path "C:\scriptsOutput\renames$(Get-Date -Format 'yyyyMMddHHmmss').log"
+
+$Folder = "\\server\share\folder"
+
+# List of sequences to remove
+$RemoveList = @(
+  
+    "-v1",
+    "-v2",
+    "-v3"
+    "-v4",
+    "-v5",
+    "-v6",
+    "-v7",
+    "-v8"
+)
+
+Get-ChildItem -LiteralPath $Folder -File -Recurse |
+ForEach-Object {
+
+    $File = $_
+
+    foreach ($Remove in $RemoveList) {
+
+        if ($File.BaseName.EndsWith($Remove)) {
+
+            $NewName = $File.BaseName.Substring(
+                0,
+                $File.BaseName.Length - $Remove.Length
+            ) + $File.Extension
+
+            Rename-Item -LiteralPath $File.FullName -NewName $NewName -WhatIf
+
+        }
+    }
+}
+Stop-Transcript
