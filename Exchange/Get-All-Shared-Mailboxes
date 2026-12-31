@@ -1,0 +1,57 @@
+# Prompt user for input
+Write-Output "Waiting for authentication... Please see browser popup..." | Out-Host
+
+# Import required modules
+Import-Module ExchangeOnlineManagement
+Import-Module ActiveDirectory
+
+# Connect to Exchange Online
+Connect-ExchangeOnline -ShowBanner:$false
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+    # Display a status message
+    Write-Output "Gathering Exchange online & on premises shared mailbox data. This will take some time..." | Out-Host
+
+    # Get all shared mailboxes
+    $shared = Get-Mailbox -ResultSize Unlimited -RecipientTypeDetails SharedMailbox
+
+    # Create an array to store results
+    $results = @()
+
+    # Iterate through each mailbox
+    foreach ($mailbox in $shared) {
+        $user = Get-User -Identity $mailbox.Identity
+
+        # Use PrimarySMTPAddress to query AD
+        $smtp = $mailbox.PrimarySMTPAddress.ToString()
+        $aduser = Get-ADuser -Filter { EmailAddress -eq $smtp } -Properties Description
+
+        $results += [PSCustomObject]@{
+            DisplayName        = $mailbox.DisplayName
+            PrimarySMTPAddress = $smtp
+            AD_Description     = if ($aduser) { $aduser.Description } else { "Not Found" }
+            Notes              = $user.Notes
+            
+        }
+    }
+
+    # Output to console
+    #$results | Format-Table -AutoSize | Out-Host
+
+    # Export to CSV
+    $results | Export-Csv "C:\scriptsOutput\All Shared Mailboxes.csv" -NoTypeInformation -Encoding UTF8
+}
+
+# Format and display runtime
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the total run time
+Write-Output "Total run time: $timeformat" | Out-Host
+
+# Clean up variables
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
+
+# Display a completion message
+Write-Output "Report exported to C:\scriptsOutput\All Shared Mailboxes.csv"
