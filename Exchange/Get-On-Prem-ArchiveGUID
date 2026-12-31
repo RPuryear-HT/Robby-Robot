@@ -1,0 +1,90 @@
+<#
+
+
+ $$$$$$\            $$\            $$$$$$\                   $$$$$$$\                                          
+$$  __$$\           $$ |          $$  __$$\                  $$  __$$\                                         
+$$ /  \__| $$$$$$\$$$$$$\         $$ /  $$ |$$$$$$$\         $$ |  $$ | $$$$$$\   $$$$$$\  $$$$$$\$$$$\        
+$$ |$$$$\ $$  __$$\_$$  _|        $$ |  $$ |$$  __$$\$$$$$$\ $$$$$$$  |$$  __$$\ $$  __$$\ $$  _$$  _$$\       
+$$ |\_$$ |$$$$$$$$ |$$ |          $$ |  $$ |$$ |  $$ \______|$$  ____/ $$ |  \__|$$$$$$$$ |$$ / $$ / $$ |      
+$$ |  $$ |$$   ____|$$ |$$\       $$ |  $$ |$$ |  $$ |       $$ |      $$ |      $$   ____|$$ | $$ | $$ |      
+\$$$$$$  |\$$$$$$$\ \$$$$  |       $$$$$$  |$$ |  $$ |       $$ |      $$ |      \$$$$$$$\ $$ | $$ | $$ |      
+ \______/  \_______| \____/        \______/ \__|  \__|       \__|      \__|       \_______|\__| \__| \__|      
+ $$$$$$\                      $$\       $$\                            $$$$$$\  $$\   $$\ $$$$$$\ $$$$$$$\     
+$$  __$$\                     $$ |      \__|                          $$  __$$\ $$ |  $$ |\_$$  _|$$  __$$\    
+$$ /  $$ | $$$$$$\   $$$$$$$\ $$$$$$$\  $$\$$\    $$\  $$$$$$\        $$ /  \__|$$ |  $$ |  $$ |  $$ |  $$ |   
+$$$$$$$$ |$$  __$$\ $$  _____|$$  __$$\ $$ \$$\  $$  |$$  __$$\       $$ |$$$$\ $$ |  $$ |  $$ |  $$ |  $$ |   
+$$  __$$ |$$ |  \__|$$ /      $$ |  $$ |$$ |\$$\$$  / $$$$$$$$ |      $$ |\_$$ |$$ |  $$ |  $$ |  $$ |  $$ |   
+$$ |  $$ |$$ |      $$ |      $$ |  $$ |$$ | \$$$  /  $$   ____|      $$ |  $$ |$$ |  $$ |  $$ |  $$ |  $$ |   
+$$ |  $$ |$$ |      \$$$$$$$\ $$ |  $$ |$$ |  \$  /   \$$$$$$$\       \$$$$$$  |\$$$$$$  |$$$$$$\ $$$$$$$  |   
+\__|  \__|\__|       \_______|\__|  \__|\__|   \_/     \_______|       \______/  \______/ \______|\_______/    
+                                                                                                               
+                                                                                                               
+Description: Checks whether the ArchiveGuid property of the on-premises mailbox is set and outputs the value on-screen and to log file.
+==============================================================================================================================
+Note: Account credentials must have the proper rights in to on-prem Exchange. Accounts with invalid GUIDs cannot be converted 
+to O365, without first setting a valid GUID.
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Revision: 1/10/2025
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+3/1/2023
+Created original script.
+1/10/2025
+Added changelog.
+Added ASCII art.
+Added code to remove the variables used.
+Added notes to the code.
+Added code to validate if the output path exists, creates if needed.
+Modified file output.
+==============================================================================================================================
+
+#>
+
+# Prompt the user to enter the username
+$user = Read-Host "Enter the Username"
+
+# Test if output path exists, creates if needed
+$path = "C:\scriptsOutput"
+if (-not (Test-Path -Path $path)) {
+    New-Item -ItemType Directory -Path $path | Out-Null
+}
+
+# Convert the username to uppercase
+$user = $user.ToUpper()
+
+# Define output file path
+$label = Get-Date -Format 'yyyyMMddTHHmmss'
+$file = "C:\scriptsOutput\$($user)_GUID_$($label).txt"
+
+# Create a new PowerShell session to connect to the Exchange server
+$session = New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<YOUR-ADDRESS>/PowerShell -Authentication Kerberos
+
+# Import the session into the current PowerShell session, allowing clobbering of existing commands
+Import-PSSession $session -AllowClobber 3>$null
+
+# Retrieve the ArchiveGUID of the specified remote mailbox
+$archiveguid = Get-Mailbox -Identity $user | Format-List *archive*
+
+# Display the retrieved GUID
+$archiveguid
+
+# Output the the GUID to the file
+$archiveguid | Out-File -FilePath $file -Append
+
+# Display a message indicating that the output has been saved to the file
+Write-Output "Output saved to $file" | Out-Host
+
+# Exit the PowerShell session
+Remove-PSSession $session
+
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
