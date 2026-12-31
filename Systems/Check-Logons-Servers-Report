@@ -1,0 +1,136 @@
+<#
+
+  ______   __                            __               ______                                                   
+ /      \ /  |                          /  |             /      \                                                  
+/$$$$$$  |$$ |____    ______    _______ $$ |   __       /$$$$$$  |  ______    ______   __     __ ______    ______  
+$$ |  $$/ $$      \  /      \  /       |$$ |  /  |      $$ \__$$/  /      \  /      \ /  \   /  /      \  /      \ 
+$$ |      $$$$$$$  |/$$$$$$  |/$$$$$$$/ $$ |_/$$/       $$      \ /$$$$$$  |/$$$$$$  |$$  \ /$$/$$$$$$  |/$$$$$$  |
+$$ |   __ $$ |  $$ |$$    $$ |$$ |      $$   $$<         $$$$$$  |$$    $$ |$$ |  $$/  $$  /$$/$$    $$ |$$ |  $$/ 
+$$ \__/  |$$ |  $$ |$$$$$$$$/ $$ \_____ $$$$$$  \       /  \__$$ |$$$$$$$$/ $$ |        $$ $$/ $$$$$$$$/ $$ |      
+$$    $$/ $$ |  $$ |$$       |$$       |$$ | $$  |      $$    $$/ $$       |$$ |         $$$/  $$       |$$ |      
+ $$$$$$/  $$/   $$/  $$$$$$__  $$$$$$$/ $$/   $$/        $$$$$$/   $$$$$$$/ $$/           $/    $$$$$$$/ $$/       
+                          /  |                                                                                     
+                          $$ |        ______    ______    ______   _______    _______                              
+                          $$ |       /      \  /      \  /      \ /       \  /       |                             
+                          $$ |      /$$$$$$  |/$$$$$$  |/$$$$$$  |$$$$$$$  |/$$$$$$$/                              
+                          $$ |      $$ |  $$ |$$ |  $$ |$$ |  $$ |$$ |  $$ |$$      \                              
+                          $$ |_____ $$ \__$$ |$$ \__$$ |$$ \__$$ |$$ |  $$ | $$$$$$  |                             
+                          $$       |$$    $$/ $$    $$ |$$    $$/ $$ |  $$ |/     $$/                              
+                          $$$$$$$$/  $$$$$$/   $$$$$$$ | $$$$$$/  $$/   $$/ $$$$$$$/                               
+                                              /  \__$$ |                                                           
+                                              $$    $$/                                                            
+                                               $$$$$$/                                                                                                                                                                           
+
+                                               
+Description: Check all Windows servers for specified user logon.
+==============================================================================================================================
+Note: Account credentials must have server admin permissions. This script can help resolve chronic user lockouts.
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Revision: 10/30/2025
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+12/24/2024
+Added changelog.
+Added ASCII art.
+1/6/2025
+Modified messages. Added special characters.
+Added notes to the code.
+Added code execution timer. Formatted output message.
+Added code to check if the target path for CSV output exists and creates the path, if needed. 
+10/30/2025
+Disabled the output on the catch to keep the output cleaner.
+Added/edited status messages.
+==============================================================================================================================
+
+#>
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+    # Test if output path exists, creates if needed
+    $path = "C:\scriptsOutput"
+    if (-not (Test-Path -Path $path)) {
+        New-Item -ItemType Directory -Path $path | Out-Null
+    }
+
+# Prompt the user to enter the username to check
+$usertocheck = Read-Host "Enter the username"
+
+# Convert the username to uppercase
+$usertocheck = $usertocheck.ToUpper()
+
+# Define the Organizational Unit (OU) to search for computers
+$ou = "OU=Servers,DC=domain"
+
+# Generate a timestamp label for the CSV file
+$label = Get-Date -Format 'yyyyMMddTHHmmss'
+
+# Define the output file path with the username and timestamp in the filename
+$outputfile = "C:\scriptsOutput\$usertocheck.LoggedOnComputers$label.csv"
+
+# Retrieve the list of computer names from Active Directory within the specified OU
+$computers = Get-ADComputer -Filter * -SearchBase $ou | Select-Object -ExpandProperty Name
+
+# Initialize a hashtable to keep track of reported computers
+$reportedcomputers = @{}
+
+# Initialize an array to store the logged-on computers
+$loggedoncomputers = @()
+
+# Display status message
+Write-Output "Checking user account $usertocheck for active Windows Server sessions. This may take over an hour to complete..." | Out-Host
+
+# Loop through each computer in the list
+foreach ($computer in $computers) {
+    try {
+        # Get the logon sessions on the current computer
+        $sessions = Get-CimInstance -ClassName Win32_LogonSession -ComputerName $computer -ErrorAction Stop
+        
+        # Get the logged-on users on the current computer
+        $loggedonusers = Get-CimInstance -ClassName Win32_LoggedOnUser -ComputerName $computer -ErrorAction Stop
+
+        # Loop through each logon session
+        foreach ($session in $sessions) {
+            # Find the user associated with the current logon session
+            $user = $loggedonusers | Where-Object { $_.Dependent -match $session.__RELPATH }
+            
+            # Check if the user matches the username to check
+            if ($user -and $user.Antecedent -match $usertocheck) {
+                # If the computer has not been reported yet, log the information
+                if (-not $reportedcomputers.ContainsKey($computer)) {
+                    Write-Output "$usertocheck is logged on to $computer" | Out-Host
+                    $reportedcomputers[$computer] = $true
+                    
+                    # Add the computer name to the logged-on computers array
+                    $loggedoncomputers += [PSCustomObject]@{ComputerName = $computer}
+                    
+                    # Export the logged-on computers to the CSV file
+                    $loggedoncomputers | Export-Csv -Path $outputfile -NoTypeInformation -Append
+                }
+            }
+        }
+    } catch {
+        # Output an error message if the connection to the computer fails
+        Write-Output "Could not connect to $computer"
+    }
+}
+
+}
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display a completion message
+Write-Output "Operation complete. Total run time: $timeformat" | Out-Host
+
+# Clean up variables that are not read-only or constant
+Get-Variable | Where-Object {$_.Options -ne "ReadOnly" -and $_.Options -ne "Constant"} | Remove-Variable -ErrorAction SilentlyContinue
