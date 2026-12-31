@@ -1,0 +1,119 @@
+<#
+
+ _______   __                            _______           __              __                                  
+/       \ /  |                          /       \         /  |            /  |                                 
+$$$$$$$  |$$/  _______    ______        $$$$$$$  |______  $$/  _______   _$$ |_     ______    ______   _______ 
+$$ |__$$ |/  |/       \  /      \       $$ |__$$ /      \ /  |/       \ / $$   |   /      \  /      \ /       |
+$$    $$/ $$ |$$$$$$$  |/$$$$$$  |      $$    $$/$$$$$$  |$$ |$$$$$$$  |$$$$$$/   /$$$$$$  |/$$$$$$  /$$$$$$$/ 
+$$$$$$$/  $$ |$$ |  $$ |$$ |  $$ |      $$$$$$$/$$ |  $$/ $$ |$$ |  $$ |  $$ | __ $$    $$ |$$ |  $$/$$      \ 
+$$ |      $$ |$$ |  $$ |$$ \__$$ |      $$ |    $$ |      $$ |$$ |  $$ |  $$ |/  |$$$$$$$$/ $$ |      $$$$$$  |
+$$ |      $$ |$$ |  $$ |$$    $$ |      $$ |    $$ |      $$ |$$ |  $$ |  $$  $$/ $$       |$$ |     /     $$/ 
+$$/       $$/ $$/   $$/  $$$$$$$ |      $$/     $$/       $$/ $$/   $$/    $$$$/   $$$$$$$/ $$/      $$$$$$$/  
+                        /  \__$$ |                                                                             
+                        $$    $$/                                                                              
+                         $$$$$$/                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                             
+                                                                                                                                                                                                                                                                               
+                                                                                                                
+Description: Sends ICMP pings to multiple printers, resolves the hostname and queries SNMP for the serial number.
+==============================================================================================================================
+Note: Must have a list of printers located in C:\scripts\printers.txt. Requires Powershell 7. This may take several minutes to run.
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Updated: 11/12/2025
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+12/24/2024
+Added changelog.
+Added ASCII art.
+Added code for the completion message.
+12/31/2024
+Modified completion message. Added special characters.
+Added notes to the code.
+1/6/2025
+Changed output path to C:\scriptsOutput.
+11/11/2025
+Changed out console output formatting.
+Changed report to export to a CSV file. Formatted output.
+Added status messages.
+==============================================================================================================================
+
+#>
+
+# Display a start message
+Write-Host "Checking ICMP, DNS & SNMP. This may take some time..."
+
+# Define the CSV file path with timestamp
+$csvFile = "C:\scriptsOutput\Printer_Ping_Report_$(Get-Date -Format 'yyyyMMddHHmmss').csv"
+
+# Read printer list
+$printers = Get-Content C:\scripts\printers.txt
+
+# Initialize an array to store results
+$results = @()
+
+foreach ($printer in $printers) {
+    if ([string]::IsNullOrWhiteSpace($printer)) { continue }
+
+    # Ping the printer
+    $ping = Test-Connection -ComputerName $printer -Count 1 -ErrorAction SilentlyContinue
+    $status = if ($ping) { "Online" } else { "Offline" }
+
+    # Resolve DNS
+    $dnsname = (Resolve-DnsName -Name $printer -ErrorAction SilentlyContinue).NameHost
+    if (-not $dnsname) { $dnsname = "Hostname Not Found" }
+
+    # SNMP Serial Number
+    $communities = @("public")  # Add more guesses
+    $serial = "Serial Number Not Found"
+
+    foreach ($community in $communities) {
+        $snmp = New-Object -ComObject olePrn.OleSNMP -ErrorAction SilentlyContinue
+        if ($snmp) {
+            try {
+                $snmp.Open($printer, $community)
+                $serial = $snmp.Get(".1.3.6.1.2.1.43.5.1.1.17.1")
+                # Write-Host "Community '$community' worked."
+                break
+            }
+            catch {
+                # Write-Host "Community '$community' failed."
+            }
+            finally {
+                $snmp.Close()
+            }
+        }
+    }
+    # Create result object
+    $result = [PSCustomObject]@{
+        Destination  = $printer
+        Status       = $status
+        Hostname     = $dnsname
+        SerialNumber = $serial
+        Community    = $community
+    }
+
+    # Add to array
+    $results += $result
+
+    # Output to console
+    Write-Host "Destination: $($result.Destination) | Status: $($result.Status) | Hostname: $($result.Hostname) | Serial: $($result.SerialNumber) | Community: $($result.Community)"
+    
+}
+
+# Export to CSV
+$results | Export-Csv -Path $csvFile -NoTypeInformation
+
+# Display a completion message
+Write-Host "Operation complete. Report saved to $csvFile"
+
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
