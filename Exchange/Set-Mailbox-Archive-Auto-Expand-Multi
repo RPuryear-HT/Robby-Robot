@@ -1,0 +1,44 @@
+# Set target O365 users mailbox archive to auto-expanding (up to 1.5TB) and verify settings. Archiving and lit hold must be enabled. 
+# Must have a list of users located at C:\scripts\users.txt. # Created by Robert Puryear # Updated 8/18/2025
+
+# Prompt user for input
+Write-Output "Waiting for authentication... Please see browser popup..." | Out-Host 
+
+# Import Exchange Online Management modules
+Import-Module ExchangeOnlineManagement
+
+# Connect to Exchange Online
+Connect-ExchangeOnline -ShowBanner:$false
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+    # Gather list of users
+    $users = Get-Content C:\scripts\users.txt
+
+    # Iterate through each user
+    foreach ($user in $users) {
+
+        # Set mailbox archive to auto-expanding
+        Enable-Mailbox $user -AutoExpandingArchive | Out-Host 
+
+        # Verify auto-expanding arhive is enabled
+        Get-Mailbox $user | Format-List AutoExpandingArchiveEnabled | Out-Host 
+
+    }
+
+    Clear-Content C:\scripts\users.txt
+
+}
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the formatted time
+Write-Output "Total run time: $timeformat" | Out-Host
+
+# Remove all variables that are not read-only or constant
+Get-Variable | Where-Object { $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" } | Remove-Variable -ErrorAction SilentlyContinue
+
+# Reference article: https://learn.microsoft.com/en-us/microsoft-365/compliance/enable-autoexpanding-archiving?view=o365-worldwide
+# Created by Robert Puryear # Updated 8/18/2025
