@@ -1,0 +1,33 @@
+# Pull current access rights level for multiple hybrid Teams calendars
+
+# Import the Exchange Online Management module
+Import-Module ExchangeOnlineManagement
+
+# Connect to Exchange Online and suppress the warning banner
+Connect-ExchangeOnline -ShowBanner:$false
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+    # HTTR.Corp accounts array
+    $accounts = "Room1", "Room2", "Room3"
+
+    # Iterate through the resource mailboxes
+    foreach ($account in $accounts) {
+
+        # Get the current calendar folder permissions and display output
+        Get-MailboxFolderPermission -Identity "$($account)@domain.com:\Calendar" | Out-Host
+    }
+}    
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the formatted time
+Write-Output "Total run time: $timeformat" | Out-Host
+
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
+
+# Reference article(s): https://support42.co.uk/configure-365-calendar-permissions-via-powershell/
+# https://learn.microsoft.com/en-us/powershell/module/exchange/set-mailboxfolderpermission?view=exchange-ps
