@@ -1,0 +1,116 @@
+<#
+
+ _______           __           __               _____          __              _______                                       __     
+|       \         |  \         |  \             |     \        |  \            |       \                                     |  \    
+| $$$$$$$\ ______  \$$_______ _| $$_             \$$$$$ ______ | $$____        | $$$$$$$\ ______   ______   ______   ______ _| $$_   
+| $$__/ $$/      \|  |       |   $$ \              | $$/      \| $$    \       | $$__| $$/      \ /      \ /      \ /      |   $$ \  
+| $$    $|  $$$$$$| $| $$$$$$$\$$$$$$         __   | $|  $$$$$$| $$$$$$$\      | $$    $|  $$$$$$|  $$$$$$|  $$$$$$|  $$$$$$\$$$$$$  
+| $$$$$$$| $$   \$| $| $$  | $$| $$ __       |  \  | $| $$  | $| $$  | $$      | $$$$$$$| $$    $| $$  | $| $$  | $| $$   \$$| $$ __ 
+| $$     | $$     | $| $$  | $$| $$|  \      | $$__| $| $$__/ $| $$__/ $$      | $$  | $| $$$$$$$| $$__/ $| $$__/ $| $$      | $$|  \
+| $$     | $$     | $| $$  | $$ \$$  $$       \$$    $$\$$    $| $$    $$      | $$  | $$\$$     | $$    $$\$$    $| $$       \$$  $$
+ \$$      \$$      \$$\$$   \$$  \$$$$         \$$$$$$  \$$$$$$ \$$$$$$$        \$$   \$$ \$$$$$$| $$$$$$$  \$$$$$$ \$$        \$$$$ 
+                                                                                                 | $$                                
+                                                                                                 | $$                                
+                                                                                                  \$$                                                                                                                                                                                                                                                                                                                                                        
+                                                                                                                
+Description: Generate a detailed report of print job history for a specified printer.
+==============================================================================================================================
+Note: Run local on desired print server. This may take several minutes to run. Exports to C:\scripts\<Printername>_Job_Report_..csv. 
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Updated: 1/6/2025
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+12/24/2024
+Added changelog.
+Added ASCII art.
+Added code for the completion message.
+12/31/2024
+Added code to check if target output path exists and create the path, if needed.
+Added code for output file naming.
+Added code to export CSV to desired path.
+Added code to prompt user for search criteria.
+1/6/2025
+Modified completion message. Added special characters.
+Added notes to the code.
+Changed output path to C:\scriptsOutput.
+==============================================================================================================================
+
+#>
+
+# Prompt the user to enter the printer name. Use * to search all printers
+$printer = Read-Host "Enter the printer name. Enter * to search all printers"
+
+# Convert the entered printer name to uppercase
+$printer = $printer.ToUpper()
+
+# Prompt the user to enter the number of days of past logs to retrieve (maximum 90 days)
+$duration = Read-Host "How many days of past logs? 90 days max."
+
+# Convert the duration to a negative integer for date calculation
+$duration = [int]$duration * -1
+
+# Define the path where the script will save the CSV file
+$path = "C:\scriptsOutput"
+
+# Check if the path exists, if not, create the directory
+if (-not (Test-Path -Path $path)) {
+    New-Item -ItemType Directory -Path $path | Out-Null
+}
+
+# Generate a timestamp label for the CSV file
+$label = Get-Date -Format 'yyyyMMddTHHmmss'
+
+# Define the CSV file path based on whether all printers or a specific printer is being searched
+if ($printer -contains "*") {
+    $csvpath = "C:\scriptsOutput\All_Print_Job_report_$label.csv"
+    Write-Output "Gathering all print job logs. This may take several minutes to run." | Out-Host
+}
+if ($printer -notcontains "*") {
+    $csvpath = "C:\scriptsOutput\$($printer)_Job_Report_$label.csv"
+    Write-Output "Gathering $printer print job logs. This may take several minutes to run." | Out-Host
+}
+
+# Retrieve print job logs from the specified event log within the given duration
+$output = Get-WinEvent -FilterHashTable @{
+    LogName = "Microsoft-Windows-PrintService/Operational"
+    ID = 307
+    StartTime = (Get-Date).AddDays($duration)
+} | Where-Object { $_.properties[4].value -like "$printer"} | Select-Object TimeCreated, `
+    @{label='UserName'; expression={$_.properties[2].value}}, `
+    @{label='ComputerName'; expression={$_.properties[3].value}}, `
+    @{label='PrinterName'; expression={$_.properties[4].value}}, `
+    @{label='PrintSize'; expression={$_.properties[6].value}}, `
+    @{label='Pages'; expression={$_.properties[7].value}}
+
+# Display the output in a table format
+$output | Format-Table
+
+# Convert the output to a custom object for easier manipulation
+$finaloutput = foreach ($entry in $output) {
+    [PSCustomObject]@{
+        TimeCreated = $entry.TimeCreated
+        UserName = $entry.UserName
+        ComputerName = $entry.ComputerName
+        PrinterName = $entry.PrinterName
+        PrintSize = $entry.PrintSize
+        Pages = $entry.Pages
+    }
+}
+
+# Export the final output to a CSV file
+$finaloutput | Export-Csv -Path $csvpath -NoTypeInformation
+
+# Output a success message with the CSV file path
+Write-Output "Operation complete. Report exported to $csvpath" | Out-Host
+
+# Remove all variables that are not read-only or constant
+Get-Variable | Where-Object {$_.Options -ne "ReadOnly" -and $_.Options -ne "Constant"} | Remove-Variable -ErrorAction SilentlyContinue
