@@ -1,0 +1,71 @@
+<#
+
+ __    __          __                   __               ______                                                __              
+|  \  |  \        |  \                 |  \             /      \                                              |  \             
+| $$  | $$_______ | $$ ______   _______| $$   __       |  $$$$$$\ _______  _______  ______  __    __ _______ _| $$_    _______ 
+| $$  | $|       \| $$/      \ /       | $$  /  \      | $$__| $$/       \/       \/      \|  \  |  |       |   $$ \  /       \
+| $$  | $| $$$$$$$| $|  $$$$$$|  $$$$$$| $$_/  $$      | $$    $|  $$$$$$|  $$$$$$|  $$$$$$| $$  | $| $$$$$$$\$$$$$$ |  $$$$$$$
+| $$  | $| $$  | $| $| $$  | $| $$     | $$   $$       | $$$$$$$| $$     | $$     | $$  | $| $$  | $| $$  | $$| $$ __ \$$    \ 
+| $$__/ $| $$  | $| $| $$__/ $| $$_____| $$$$$$\       | $$  | $| $$_____| $$_____| $$__/ $| $$__/ $| $$  | $$| $$|  \_\$$$$$$\
+ \$$    $| $$  | $| $$\$$    $$\$$     | $$  \$$\      | $$  | $$\$$     \\$$     \\$$    $$\$$    $| $$  | $$ \$$  $|       $$
+  \$$$$$$ \$$   \$$\$$ \$$$$$$  \$$$$$$$\$$   \$$       \$$   \$$ \$$$$$$$ \$$$$$$$ \$$$$$$  \$$$$$$ \$$   \$$  \$$$$ \$$$$$$$ 
+                                                                                                                               
+                                                                                                                               
+Description: Unlock multiple AD accounts and check lockout status.
+==============================================================================================================================
+Note: Must have a user list located in "C:\scripts\unlock.txt".
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Revision: 12/31/2024
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+6/12/2019
+Original script created.
+2/24/2023
+Created new script based on original code.
+12/24/2024
+Added changelog.
+Added ASCII art.
+12/31/2024
+Added notes to the code.
+Removed special characters to increase compatibility and edited completion message.
+==============================================================================================================================
+
+#>
+
+# Import the Active Directory module
+Import-Module ActiveDirectory
+
+# Read the list of users from a file
+$users = Get-Content C:\scripts\unlock.txt
+
+# Set the error action preference to stop on errors
+$ErrorActionPreference = 'Stop'
+
+# Loop through each user in the list
+foreach($user in $users) {
+    # Check if the user account is locked out
+    if((Get-ADUser -Identity $user -Properties * | Select-Object -ExpandProperty LockedOut) -eq $true) {
+        # Unlock the user account
+        Unlock-ADAccount $user
+        # Output a message indicating the user account has been unlocked
+        Write-Output "$user UNLOCKED" | Out-Host
+    } else {
+        # Output a message indicating the user account is not locked
+        Write-Output "$user NOT LOCKED" | Out-Host
+    }
+}
+
+# Clear the content of the unlock.txt file
+Clear-Content C:\scripts\unlock.txt
+
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({$_.Options -ne "ReadOnly" -and $_.Options -ne "Constant"}) | Remove-Variable -ErrorAction SilentlyContinue
