@@ -1,0 +1,26 @@
+# Remove on-prem "Send As" rights from an O365 mailbox. Method 2 of 3.
+
+# Set script to terminate upon an error
+$ErrorActionPreference = 'Stop'
+
+# Prompt the user to enter the group name to remove delegate rights
+$delegatedbox = Read-Host "Enter the group name to remove delegate rights"
+
+# Prompt the user to enter the target user's reply address
+$delegateduser = Read-Host "Enter the target user's reply address"
+
+# Create a new PowerShell session to connect to the on-premises Exchange server
+$session = New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<YOUR-ADDRESS>/PowerShell -Authentication Kerberos
+
+# Import the PowerShell session created for Exchange, allowing clobbering of existing commands and suppress warning banner
+Import-PSSession $session -AllowClobber 3>$null
+
+# Remove "Send As" permission to the specified mailbox for the target user
+Get-Mailbox "$delegatedbox@domain.com" | Remove-ADPermission -ADPermission -User "$delegateduser@domain.com" -ExtendedRights "Send As"
+
+<# Reference article(s): 
+https://learn.microsoft.com/en-us/answers/questions/160424/exchange-2013-permission-for-granting-send-as-perm
+https://woshub.com/sendas-send-onbehalf-permissions-exchange/
+#>
+
+# Created by Robert Puryear # Updated 1/28/2025
