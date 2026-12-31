@@ -1,0 +1,28 @@
+Start-Transcript -Path "C:\scriptsOutput\lastbootuptime$(Get-Date -Format 'yyyyMMddHHmmss').log"
+
+$servers = Get-Content "C:\scripts\servers.txt"
+
+$results = foreach ($server in $servers) {
+    try {
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem -ComputerName $server -ErrorAction Stop
+
+        [PSCustomObject]@{
+            ComputerName = $server
+            LastBootTime = $os.LastBootUpTime
+            UptimeDays   = [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalDays, 2)
+            Status       = "Online"
+        }
+    }
+    catch {
+        [PSCustomObject]@{
+            ComputerName = $server
+            LastBootTime = "N/A"
+            UptimeDays   = "N/A"
+            Status       = "Unreachable"
+        }
+    }
+}
+
+$results | Format-Table -Autosize
+
+Stop-Transcript
