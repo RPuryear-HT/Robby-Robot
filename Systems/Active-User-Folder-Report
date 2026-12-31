@@ -61,7 +61,7 @@ $runtime = Measure-Command {
     # USERTYPE path search
     $usertype = (Get-ChildItem -Directory -Path "\\server\files\usertype\").where({ $_.Name -Like "usertype*" }) | Select-Object Name
     # Check if each folder has a corresponding user in AD
-    foreach ($type in $usertype) {
+    foreach ($usertype in $usertypes) {
         try {
             Get-ADUser -Identity $usertype.Name | Select-Object -ExpandProperty Name | Out-File -FilePath "C:\scriptsOutput\Active-User-Folder-Report$label.csv" -Append
             # Add users not found in AD to the report
