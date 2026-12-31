@@ -1,0 +1,10 @@
+$session = New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<YOUR-ADDRESS>/PowerShell -Authentication Kerberos
+Import-PSSession $session -AllowClobber 3>$null
+Get-Mailbox user@domain.com |
+Format-List LitigationHoldEnabled, RetentionHoldEnabled, SingleItemRecoveryEnabled,
+RecoverableItemsQuota, RecoverableItemsWarningQuota
+Get-MailboxFolderStatistics user@domain.com -FolderScope RecoverableItems |
+Select-Object Name, FolderAndSubfolderSize, ItemsInFolderAndSubfolders |
+Format-Table -Auto
+Get-MailboxStatistics user@domain.com |
+Format-List DisplayName, TotalItemSize, ItemCount, StorageLimitStatus
