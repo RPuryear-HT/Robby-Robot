@@ -1,0 +1,52 @@
+# Import the Active Directory module to use AD cmdlets
+Import-Module ActiveDirectory
+
+# Temporarily set the execution policy to bypass for the current PowerShell session
+Set-ExecutionPolicy -Scope Process Bypass
+
+# Test if output path exists, creates if needed
+$path = "C:\scriptsOutput"
+if (-not (Test-Path -Path $path)) {
+    New-Item -ItemType Directory -Path $path | Out-Null
+}
+
+# Read the list of users from the specified text file
+$users = Get-Content -Path "C:\scripts\constantunlock.txt"
+
+# Generate a timestamp label for the CSV file
+$label = Get-Date -Format 'yyyyMMddTHHmmss'
+
+# Define the path where the log file will be saved, including the timestamp label
+$savepath = "C:\ScriptsOut\Exchange\LockoutUnlockLog$label.csv"
+
+# Start an infinite loop to continuously check the lockout status of users
+While($true)
+{
+    # Iterate through each user in the list
+    foreach($user in $users)
+    {
+        # Check if the user account is locked out
+        if((Get-ADUser $user -Properties * | Select-Object -ExpandProperty LockedOut) -eq $true)
+        {
+            # Output the locked status and current date/time to the console
+            Write-Host "LOCKED - $user" “$(Get-Date -format F)”
+            # Unlock the user account
+            Unlock-ADAccount $user
+
+            # Create a custom object with user ID and lockout time, then export to CSV
+            [pscustomobject] @{
+                UserID = $user
+                LockoutTime = [System.DateTime]::Now.ToString();
+            } | Export-Csv -NoTypeInformation -Append -Path $savepath -force -ErrorAction SilentlyContinue 
+            # Pause for 60 seconds before checking the next user
+            Start-Sleep -Seconds 60
+        }
+        else
+        {
+            # Output the not locked status and current date/time to the console
+            Write-Host "Not Locked -$user" “$(Get-Date -format F)”
+            # Pause for 10 seconds before checking the next user
+            Start-Sleep -Seconds 10
+        }
+    }
+}
