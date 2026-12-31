@@ -1,0 +1,47 @@
+# Replace 'TargetServiceName' with the actual name of the service you want to restart
+$process = Read-Host "Enter a process name"
+
+# Path to the text file containing machine names (one per line)
+$machines = 'C:\scripts\machines.txt'
+
+# Function to restart the target service on a remote machine
+function Restart-Remoteprocess {
+    param (
+        [string]$machine,
+        [string]$process
+    )
+
+    try {
+        $process = Get-Process -Name $process -ErrorAction Stop 
+        if ($process.Status -eq 'Running') {
+            Stop-Process -Name $process -Force -ErrorAction Stop
+            Write-Host "Stopped process '$process' on '$machine'."
+        } else {
+            Write-Host "Process '$process' is already stopped on '$machine'."
+        }
+
+        Start-Sleep -Seconds 5  # Waiting for a few seconds before starting the process again
+
+        Start-Process -Name $process -ErrorAction Stop
+        Write-Host "Started process '$process' on '$machine'."
+    } catch {
+        Write-Host "Error restarting process '$process' on '$machine': $_"
+    }
+}
+
+# Read the machine names from the text file
+try {
+    $machines = Get-Content -Path $machines
+    Write-Host "Found $($machines.Count) machines in the list."
+} catch {
+    Write-Host "Error reading machine list from '$machines': $_"
+    exit 1
+}
+
+Invoke-Command -ComputerName $machine -ScriptBlock{
+# Loop through each machine and restart the service
+foreach ($machine in $machines) {
+    Write-Host "Restarting process '$process' on '$machine'..."
+    Restart-Remoteprocess
+}
+}
