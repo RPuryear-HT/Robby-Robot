@@ -1,0 +1,14 @@
+#View the status of services running on a specified machine.
+$computername = Read-Host "Enter the Computername"
+$services = Invoke-Command -ComputerName $computername {Get-Service}
+foreach ($service in $services) {
+    $servicestatus = $service.status
+    $servicedisplayname = $service.displayname
+if ($servicestatus -eq 'running') {
+    Write-Host "Service OK - Status of $servicedisplayname is $servicestatus" -ForegroundColor Green
+}
+else {
+    Write-Host "Check Service - Status of $servicedisplayname is $servicestatus" -ForegroundColor Yellow
+}
+}
+# Created by Robert Puryear # Updated 2/24/2023
