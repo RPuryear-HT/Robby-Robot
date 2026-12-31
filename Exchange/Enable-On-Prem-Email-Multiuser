@@ -1,0 +1,14 @@
+# Enable on-prem mailbox for multiple users based on a list located in C:\scripts\users.txt. Edit as needed.
+$usernames = Get-Content C:\scripts\users.txt # Target users
+$session = New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<YOUR-ADDRESS>/PowerShell -Authentication Kerberos
+# Import the PowerShell session created for Exchange, allowing clobbering of existing commands and suppress warning banner
+Import-PSSession $session -AllowClobber 3>$null
+foreach ($username in $usernames){
+    $username = $username.ToUpper()
+Enable-Mailbox -Identity $username -PrimarySmtpAddress $username"@domain.com" -Alias $username -AddressBookPolicy "default excluded ABP" –RetentionPolicy "Retention Policy" -Database Database
+Set-Mailbox -Identity $username -EmailAddresses @{add="$username@domain2.com","$username@domain3.com"}
+}
+  # Exit the PowerShell session
+  Remove-PSSession $session
+  
+# Created by Robert Puryear # Updated 12/11/2024
