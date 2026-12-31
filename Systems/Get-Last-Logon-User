@@ -1,0 +1,21 @@
+# Define the username to search for
+$username = "USER"
+
+# Get a list of all computers in the domain
+$computers = Get-ADComputer -Filter * | Select-Object -ExpandProperty Name
+
+# Loop through each computer and check if the user is logged on
+foreach ($computer in $computers) {
+    try {
+        $sessions = Get-WmiObject -Class Win32_LogonSession -ComputerName $computer -ErrorAction Stop
+        $sessions | ForEach-Object {
+            $session = $_
+            $user = Get-WmiObject -Class Win32_LoggedOnUser -ComputerName $computer -Filter "Antecedent = '$($session.__RELPATH)'" -ErrorAction Stop
+            if ($user -and $user.Dependent -match $username) {
+                Write-Output "$username is logged on to $computer" | Out-Host
+            }
+        }
+    } catch {
+        Write-Output "Could not connect to $computer" | Out-Host
+    }
+}
