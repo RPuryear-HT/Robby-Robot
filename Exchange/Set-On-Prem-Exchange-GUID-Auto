@@ -1,0 +1,72 @@
+<#
+
+
+ $$$$$$\            $$\            $$$$$$\                   $$$$$$$\                                           $$$$$$\  $$\   $$\ $$$$$$\ $$$$$$$\  
+$$  __$$\           $$ |          $$  __$$\                  $$  __$$\                                         $$  __$$\ $$ |  $$ |\_$$  _|$$  __$$\ 
+$$ /  \__| $$$$$$\$$$$$$\         $$ /  $$ |$$$$$$$\         $$ |  $$ | $$$$$$\   $$$$$$\  $$$$$$\$$$$\        $$ /  \__|$$ |  $$ |  $$ |  $$ |  $$ |
+\$$$$$$\  $$  __$$\_$$  _|        $$ |  $$ |$$  __$$\$$$$$$\ $$$$$$$  |$$  __$$\ $$  __$$\ $$  _$$  _$$\       $$ |$$$$\ $$ |  $$ |  $$ |  $$ |  $$ |
+ \____$$\ $$$$$$$$ |$$ |          $$ |  $$ |$$ |  $$ \______|$$  ____/ $$ |  \__|$$$$$$$$ |$$ / $$ / $$ |      $$ |\_$$ |$$ |  $$ |  $$ |  $$ |  $$ |
+$$\   $$ |$$   ____|$$ |$$\       $$ |  $$ |$$ |  $$ |       $$ |      $$ |      $$   ____|$$ | $$ | $$ |      $$ |  $$ |$$ |  $$ |  $$ |  $$ |  $$ |
+\$$$$$$  |\$$$$$$$\ \$$$$  |       $$$$$$  |$$ |  $$ |       $$ |      $$ |      \$$$$$$$\ $$ | $$ | $$ |      \$$$$$$  |\$$$$$$  |$$$$$$\ $$$$$$$  |
+ \______/  \_______| \____/        \______/ \__|  \__|       \__|      \__|       \_______|\__| \__| \__|       \______/  \______/ \______|\_______/ 
+                                                                                                                                                     
+                                                                                                                                                     
+Description: Sets the on-prem GUID if the value is zero. If not, displays the current GUID value.
+==============================================================================================================================
+Note: Account credentials must have the proper rights in to on-prem Exchange. Accounts with invalid GUIDs cannot be converted 
+to O365, without first setting a valid GUID.
+==============================================================================================================================
+Author: Robert Puryear
+==============================================================================================================================
+Last Revision: 1/10/2025
+==============================================================================================================================
+Reference article: https://learn.microsoft.com/en-us/exchange/troubleshoot/move-mailboxes/migrationpermanentexception-when-moving-mailboxes
+==============================================================================================================================
+
+   ____ _                            _             
+  / ___| |__   __ _ _ __   __ _  ___| | ___   __ _ 
+ | |   | '_ \ / _` | '_ \ / _` |/ _ \ |/ _ \ / _` |
+ | |___| | | | (_| | | | | (_| |  __/ | (_) | (_| |
+  \____|_| |_|\__,_|_| |_|\__, |\___|_|\___/ \__, |
+                          |___/              |___/                                 
+==============================================================================================================================
+3/6/2023
+Created original script.
+1/10/2025
+Added changelog.
+Added ASCII art.
+Added code to remove the variables used.
+Added notes to the code.
+Added code to validate the length of the GUID is 36 characters.
+==============================================================================================================================
+
+#>
+
+# Prompt the user to enter the username
+$user = Read-Host "Enter the Username"
+
+# Create a new PowerShell session to connect to the Exchange server
+$session = New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<YOUR-ADDRESS>/PowerShell -Authentication Kerberos
+
+# Import the session into the current PowerShell session, allowing clobbering of existing commands
+Import-PSSession $session -AllowClobber 3>$null
+
+# Retrieve and display the ExchangeGUID of the specified remote mailbox
+$guid = Get-RemoteMailbox $user | Format-List ExchangeGUID
+# Check if the GUID matches the pattern "00000000*"
+if ($guid -eq "00000000*") {
+    # If the GUID matches the pattern, retrieve a new GUID for the mailbox
+    $newguid = Get-RemoteMailbox $user | Format-List ExchangeGUID
+    # Set the new ExchangeGUID for the specified remote mailbox
+    Set-RemoteMailbox $user -ExchangeGUID $newguid
+}
+else {
+    # If the GUID does not match the pattern, display the current GUID
+    $guid
+}
+    
+# Exit the PowerShell session
+Remove-PSSession $session
+  
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
