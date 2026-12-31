@@ -1,0 +1,44 @@
+# Set a list of O365 calendars to 365 days for the booking window. # Created by Robert Puryear # Updated 1/13/2025
+
+# Import the Exchange Online Management module
+Import-Module ExchangeOnlineManagement
+
+# Connect to Exchange Online
+Connect-ExchangeOnline -ShowBanner:$false
+
+# Measure the time taken to run the script
+$runtime = Measure-Command {
+
+    # Set the error action preference to stop on errors
+    $ErrorActionPreference = "Stop"
+
+    # Read the ;ist of room names to configure
+    $calendars = Get-Content C:\scripts\calendars.txt
+
+    # Iterate through each room in the list
+    foreach ($calendar in $calendars) {
+
+        # Display a message indicating the task has started
+        Write-Output "Updating booking window to 365 days for $calendar" | Out-Host
+
+        # Configure calendar processing settings for the room mailbox
+        Set-CalendarProcessing -Identity $calendar -BookingWindowInDays 365
+
+        # Display a message indicating the task has completed
+        Write-Output "Updated $calendar Successfully" | Out-Host
+
+    }
+
+    # Output a message indicating to wait for synchronization
+    Write-Output "Please allow time to replicate" | Out-Host
+
+}
+
+# Format the total time with labels
+$timeformat = "{0:00} Day(s) {1:00} Hour(s) {2:00} Minute(s) {3:00} Second(s) {4:000} Millisecond(s)" -f $runtime.Days, $runtime.Hours, $runtime.Minutes, $runtime.Seconds, $runtime.Milliseconds
+
+# Display the formatted time
+Write-Output "Total run time: $timeformat" | Out-Host
+
+# Remove all variables that are not read-only or constant
+(Get-Variable).where({ $_.Options -ne "ReadOnly" -and $_.Options -ne "Constant" }) | Remove-Variable -ErrorAction SilentlyContinue
