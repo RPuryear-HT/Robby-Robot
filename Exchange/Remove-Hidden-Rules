@@ -1,0 +1,2 @@
+Get-InboxRule -Mailbox user@domain.com -IncludeHidden |
+Where-Object { $_.Name -eq "-<YOUR-RULE-IDENTITY>" } | Remove-InboxRule
