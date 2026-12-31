@@ -1,0 +1,2 @@
+Get-InboxRule -Mailbox user@domain.com -IncludeHidden |
+Format-List Name, Identity, Enabled, Description
